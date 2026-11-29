@@ -1,0 +1,30 @@
+name: Docker check
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build --wait
+      - shell: bash
+        run: |
+          set -euo pipefail
+          docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'
+          for i in {1..30}; do
+            if docker compose logs history | grep -q 'Processed events: 2'; then break; fi
+            sleep 2
+          done
+          docker compose logs history
+          for pair in '2026-03-01 Анна' '2026-03-05 Борис'; do
+            read -r day expected <<< "$pair"
+            owner=$(docker compose exec -T history python history.py 101 "$day")
+            echo "$day $owner"
+            test "$owner" = "$expected"
+          done
+      - if: always()
+        run: docker compose down
+
+        
