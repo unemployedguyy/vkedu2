@@ -1,0 +1,26 @@
+services:
+  source:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: history
+      POSTGRES_PASSWORD: demo
+    volumes:
+      - source_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d history && psql -U postgres -d history -Atc 'SELECT 1 FROM change_queue LIMIT 1' | grep -q 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  history:
+    build: .
+    depends_on:
+      source:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:demo@source/history
+    volumes:
+      - lake:/lake
+volumes:
+  source_data:
+  lake:
